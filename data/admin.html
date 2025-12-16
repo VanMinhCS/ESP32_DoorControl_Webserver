@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel</title>
+    <link rel="stylesheet" href="/style.css">
+    <style>
+        .admin-container {
+            max-width: 800px;
+        }
+        
+        .header {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        
+        .header h1 {
+            font-size: 24px;
+        }
+        
+        .logout-btn {
+            padding: 10px 20px;
+            background: #e74c3c;
+            width: auto;
+        }
+        
+        .section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .section h3 {
+            color: #333;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+        
+        .user-form {
+            display: grid;
+            gap: 15px;
+        }
+        
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        
+        select {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+        }
+        
+        .user-list {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .user-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            background: white;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        .user-info {
+            flex: 1;
+        }
+        
+        .user-info strong {
+            color: #333;
+            font-size: 16px;
+        }
+        
+        .user-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        
+        .user-badge.admin {
+            background: #667eea;
+            color: white;
+        }
+        
+        .user-badge.user {
+            background: #95a5a6;
+            color: white;
+        }
+        
+        .delete-btn {
+            padding: 8px 16px;
+            background: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        .delete-btn:hover {
+            background: #c0392b;
+        }
+        
+        .add-btn {
+            width: auto;
+            padding: 12px 30px;
+        }
+        
+        .nav-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .nav-btn {
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            width: auto;
+        }
+        
+        .nav-btn.secondary {
+            background: #95a5a6;
+        }
+        
+        input[type="file"] {
+            display: none;
+        }
+        
+        .warning-box {
+            margin-top: 15px;
+            padding: 15px;
+            background: #fff3cd;
+            border-radius: 8px;
+            font-size: 14px;
+            color: #856404;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>👑 Admin Panel</h1>
+        <button class="logout-btn" onclick="logout()">Logout</button>
+    </div>
+    
+    <div class="container admin-container">
+        <div class="nav-buttons">
+            <button class="nav-btn" onclick="location.href='/control'">🚪 Door Control</button>
+            <button class="nav-btn secondary" onclick="location.href='/admin'">👥 User Management</button>
+        </div>
+        
+        <!-- Add User Section -->
+        <div class="section">
+            <h3>➕ Add New User</h3>
+            <form class="user-form" id="addUserForm">
+                <div class="form-row">
+                    <div class="input-group">
+                        <label for="newUsername">Username</label>
+                        <input type="text" id="newUsername" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="newPassword">Password</label>
+                        <input type="password" id="newPassword" required>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label for="newRole">Role</label>
+                    <select id="newRole">
+                        <option value="user">Normal User</option>
+                        <option value="admin">Admin</option>
+                    </select>
+                </div>
+                <button type="submit" class="add-btn">Add User</button>
+                <p class="message" id="addMessage"></p>
+            </form>
+        </div>
+        
+        <!-- User List Section -->
+        <div class="section">
+            <h3>👥 User List</h3>
+            <ul class="user-list" id="userList">
+                <li style="text-align:center; color:#999;">Loading...</li>
+            </ul>
+        </div>
+        
+        <!-- Import/Export Section -->
+        <div class="section">
+            <h3>📦 Import / Export</h3>
+            <div class="form-row">
+                <div>
+                    <button class="nav-btn" onclick="exportJSON()">📥 Export JSON</button>
+                    <button class="nav-btn" onclick="exportCSV()">📥 Export CSV</button>
+                </div>
+                <div>
+                    <input type="file" id="importFile" accept=".json,.csv" onchange="handleImport()">
+                    <button class="nav-btn" onclick="document.getElementById('importFile').click()">
+                        📤 Import File
+                    </button>
+                </div>
+            </div>
+            <p class="message" id="importMessage"></p>
+            <div class="warning-box">
+                <strong>⚠️ Note:</strong> Importing will replace ALL existing users. Make sure to backup first!
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const token = localStorage.getItem('token');
+        const role = localStorage.getItem('role');
+        
+        if(!token || role !== 'admin') {
+            alert('Admin access required!');
+            window.location.href = '/';
+        }
+        
+        async function loadUsers() {
+            try {
+                const response = await fetch('/api/users', {
+                    headers: {'Authorization': token}
+                });
+                
+                const data = await response.json();
+                const userList = document.getElementById('userList');
+                
+                if(data.users && data.users.length > 0) {
+                    userList.innerHTML = '';
+                    data.users.forEach(user => {
+                        const li = document.createElement('li');
+                        li.className = 'user-item';
+                        li.innerHTML = `
+                            <div class="user-info">
+                                <strong>${user.username}</strong>
+                                <span class="user-badge ${user.role}">${user.role}</span>
+                            </div>
+                            <button class="delete-btn" onclick="deleteUser('${user.username}')">Delete</button>
+                        `;
+                        userList.appendChild(li);
+                    });
+                } else {
+                    userList.innerHTML = '<li style="text-align:center; color:#999;">No users found</li>';
+                }
+            } catch (err) {
+                console.error('Error loading users:', err);
+            }
+        }
+        
+        document.getElementById('addUserForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const username = document.getElementById('newUsername').value;
+            const password = document.getElementById('newPassword').value;
+            const role = document.getElementById('newRole').value;
+            const message = document.getElementById('addMessage');
+            
+            try {
+                const response = await fetch('/api/users/add', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': token
+                    },
+                    body: JSON.stringify({username, password, role})
+                });
+                
+                const data = await response.json();
+                
+                if(data.success) {
+                    message.textContent = 'User added successfully!';
+                    message.className = 'message success';
+                    document.getElementById('addUserForm').reset();
+                    loadUsers();
+                } else {
+                    message.textContent = data.error || 'Failed to add user';
+                    message.className = 'message error';
+                }
+            } catch (err) {
+                message.textContent = 'Connection error!';
+                message.className = 'message error';
+            }
+        });
+        
+        async function deleteUser(username) {
+            if(!confirm(`Delete user "${username}"?`)) return;
+            
+            try {
+                const response = await fetch('/api/users/delete', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': token
+                    },
+                    body: JSON.stringify({username})
+                });
+                
+                const data = await response.json();
+                
+                if(data.success) {
+                    alert('User deleted!');
+                    loadUsers();
+                } else {
+                    alert(data.error || 'Failed to delete user');
+                }
+            } catch (err) {
+                alert('Connection error!');
+            }
+        }
+        
+        function exportJSON() {
+            fetch('/api/users/export/json', {
+                headers: {'Authorization': token}
+            })
+            .then(response => response.blob())
+            .then(blob => {
+                const url = window.URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'users.json';
+                link.click();
+                window.URL.revokeObjectURL(url);
+            })
+            .catch(err => alert('Export failed!'));
+        }
+        
+        function exportCSV() {
+            fetch('/api/users/export/csv', {
+                headers: {'Authorization': token}
+            })
+            .then(response => response.blob())
+            .then(blob => {
+                const url = window.URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'users.csv';
+                link.click();
+                window.URL.revokeObjectURL(url);
+            })
+            .catch(err => alert('Export failed!'));
+        }
+        
+        async function handleImport() {
+            const file = document.getElementById('importFile').files[0];
+            if(!file) return;
+            
+            const message = document.getElementById('importMessage');
+            
+            if(!confirm(`Import ${file.name}? This will REPLACE all existing users!`)) {
+                document.getElementById('importFile').value = '';
+                return;
+            }
+            
+            try {
+                const text = await file.text();
+                const isJSON = file.name.endsWith('.json');
+                const endpoint = isJSON ? '/api/users/import/json' : '/api/users/import/csv';
+                
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': isJSON ? 'application/json' : 'text/csv',
+                        'Authorization': token
+                    },
+                    body: text
+                });
+                
+                const data = await response.json();
+                
+                if(data.success) {
+                    message.textContent = 'Import successful! Reloading...';
+                    message.className = 'message success';
+                    setTimeout(() => {
+                        loadUsers();
+                        message.style.display = 'none';
+                        document.getElementById('importFile').value = '';
+                    }, 2000);
+                } else {
+                    message.textContent = data.error || 'Import failed!';
+                    message.className = 'message error';
+                }
+            } catch (err) {
+                message.textContent = 'Error: ' + err.message;
+                message.className = 'message error';
+            }
+        }
+        
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('role');
+            window.location.href = '/';
+        }
+        
+        loadUsers();
+    </script>
+</body>
+</html>

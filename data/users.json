@@ -1,0 +1,4 @@
+{"users":[
+    {"username":"admin","role":"admin"},{"username":"User1","role":"user"},{"username":"Admin1","role":"admin"}
+    ]
+}

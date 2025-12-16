@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Door Control Panel</title>
+    <link rel="stylesheet" href="/style.css">
+    <style>
+        .header {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        
+        .header h1 {
+            font-size: 24px;
+        }
+        
+        .header-buttons {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .nav-btn {
+            padding: 10px 20px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+            width: auto;
+        }
+        
+        .logout-btn {
+            padding: 10px 20px;
+            background: #e74c3c;
+            width: auto;
+        }
+        
+        .control-panel {
+            max-width: 600px;
+        }
+        
+        .status {
+            font-size: 18px;
+            color: #666;
+            margin-bottom: 30px;
+        }
+        
+        .status.open {
+            color: #27ae60;
+            font-weight: bold;
+        }
+        
+        .open-door-btn {
+            padding: 20px 60px;
+            font-size: 20px;
+            border-radius: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🔐 Door Control System</h1>
+        <div class="header-buttons">
+            <button class="nav-btn" onclick="location.href='/admin'" id="adminBtn" style="display:none;">
+                Admin Panel
+            </button>
+            <button class="logout-btn" onclick="logout()">Logout</button>
+        </div>
+    </div>
+    <div class="container control-panel">
+        <div class="door-icon">🚪</div>
+        <h2>Door Status</h2>
+        <p class="status" id="status">Door is closed</p>
+        <button class="open-door-btn" id="openBtn" onclick="openDoor()">Open Door</button>
+        <p class="message" id="message"></p>
+    </div>
+    <script>
+        const token = localStorage.getItem('token');
+        const role = localStorage.getItem('role');
+        
+        if(!token) {
+            window.location.href = '/';
+        }
+        
+        if(role === 'admin') {
+            document.getElementById('adminBtn').style.display = 'inline-block';
+        }
+        
+        async function openDoor() {
+            const btn = document.getElementById('openBtn');
+            const status = document.getElementById('status');
+            const message = document.getElementById('message');
+            
+            console.log('Opening door with token:', token);
+            
+            btn.disabled = true;
+            status.textContent = 'Opening door...';
+            status.classList.add('open');
+            
+            try {
+                const response = await fetch('/open', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': token
+                    }
+                });
+                
+                console.log('Response status:', response.status);
+                const data = await response.json();
+                console.log('Response data:', data);
+                
+                if (data.success) {
+                    message.textContent = 'Door opened successfully!';
+                    message.className = 'message success';
+                    setTimeout(() => {
+                        status.textContent = 'Door is closed';
+                        status.classList.remove('open');
+                        btn.disabled = false;
+                        message.style.display = 'none';
+                    }, 3000);
+                } else {
+                    message.textContent = 'Failed to open door!';
+                    message.className = 'message error';
+                    btn.disabled = false;
+                    status.textContent = 'Door is closed';
+                    status.classList.remove('open');
+                }
+            } catch (err) {
+                message.textContent = 'Connection error!';
+                message.className = 'message error';
+                btn.disabled = false;
+                status.textContent = 'Door is closed';
+                status.classList.remove('open');
+            }
+        }
+        
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('role');
+            window.location.href = '/';
+        }
+    </script>
+</body>
+</html>
