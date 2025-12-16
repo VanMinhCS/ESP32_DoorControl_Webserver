@@ -11,10 +11,13 @@
             border-radius: 15px;
             padding: 20px;
             margin-bottom: 20px;
+            margin-left: auto;
+            margin-right: auto;
             display: flex;
             justify-content: space-between;
             align-items: center;
             box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            max-width: 600px;
         }
         
         .header h1 {
@@ -64,6 +67,30 @@
             font-size: 20px;
             border-radius: 15px;
         }
+        
+        /* Responsive cho mobile */
+        @media (max-width: 600px) {
+            .header {
+                flex-direction: column;
+                gap: 15px;
+            }
+            
+            .header h1 {
+                font-size: 20px;
+            }
+            
+            .header-buttons {
+                width: 100%;
+                justify-content: center;
+            }
+            
+            .nav-btn, .logout-btn {
+                padding: 10px 15px;
+                font-size: 13px;
+                flex: 1;
+                min-width: 0;
+            }
+        }
     </style>
 </head>
 <body>
@@ -81,7 +108,6 @@
         <h2>Door Status</h2>
         <p class="status" id="status">Checking...</p>
         <button class="open-door-btn" id="doorBtn" onclick="toggleDoor()">Loading...</button>
-        <p class="message" id="message"></p>
     </div>
     <script>
         const token = localStorage.getItem('token');
@@ -135,7 +161,6 @@
         async function toggleDoor() {
             const btn = document.getElementById('doorBtn');
             const status = document.getElementById('status');
-            const message = document.getElementById('message');
             
             // Check current status
             const currentlyOpen = status.classList.contains('open');
@@ -154,20 +179,11 @@
                 const data = await response.json();
                 
                 if (data.success) {
-                    message.textContent = currentlyOpen ? 'Door closed!' : 'Door opened successfully!';
-                    message.className = 'message success';
                     checkDoorStatus(); // Update immediately
-                    setTimeout(() => {
-                        message.style.display = 'none';
-                    }, 2000);
                 } else {
-                    message.textContent = 'Operation failed!';
-                    message.className = 'message error';
                     btn.disabled = false;
                 }
             } catch (err) {
-                message.textContent = 'Connection error!';
-                message.className = 'message error';
                 btn.disabled = false;
             }
         }

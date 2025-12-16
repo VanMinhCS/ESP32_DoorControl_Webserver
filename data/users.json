@@ -1,5 +1,4 @@
 {"users":[
     {"username":"User1","password":"123","role":"user"},
-    {"username":"Admin1","password":"123","role":"admin"},
-    {"username":"Shaun","password":"321","role":"admin"}
+    {"username":"Admin1","password":"123","role":"admin"}
 ]}
