@@ -71,7 +71,7 @@
         <h1>🔐 Door Control System</h1>
         <div class="header-buttons">
             <button class="nav-btn" onclick="location.href='/admin'" id="adminBtn" style="display:none;">
-                Admin Panel
+                User Management
             </button>
             <button class="logout-btn" onclick="logout()">Logout</button>
         </div>
@@ -79,13 +79,14 @@
     <div class="container control-panel">
         <div class="door-icon">🚪</div>
         <h2>Door Status</h2>
-        <p class="status" id="status">Door is closed</p>
-        <button class="open-door-btn" id="openBtn" onclick="openDoor()">Open Door</button>
+        <p class="status" id="status">Checking...</p>
+        <button class="open-door-btn" id="doorBtn" onclick="toggleDoor()">Loading...</button>
         <p class="message" id="message"></p>
     </div>
     <script>
         const token = localStorage.getItem('token');
         const role = localStorage.getItem('role');
+        let statusInterval;
         
         if(!token) {
             window.location.href = '/';
@@ -95,59 +96,92 @@
             document.getElementById('adminBtn').style.display = 'inline-block';
         }
         
-        async function openDoor() {
-            const btn = document.getElementById('openBtn');
+        // Check door status
+        async function checkDoorStatus() {
+            try {
+                const response = await fetch('/door/status', {
+                    headers: {
+                        'Authorization': token
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    updateUI(data.isOpen);
+                }
+            } catch (err) {
+                console.error('Status check error:', err);
+            }
+        }
+        
+        // Update UI based on door status
+        function updateUI(isOpen) {
+            const btn = document.getElementById('doorBtn');
+            const status = document.getElementById('status');
+            
+            if (isOpen) {
+                status.textContent = 'Door is open';
+                status.classList.add('open');
+                btn.textContent = 'Close Door';
+                btn.disabled = false;
+            } else {
+                status.textContent = 'Door is closed';
+                status.classList.remove('open');
+                btn.textContent = 'Open Door';
+                btn.disabled = false;
+            }
+        }
+        
+        async function toggleDoor() {
+            const btn = document.getElementById('doorBtn');
             const status = document.getElementById('status');
             const message = document.getElementById('message');
             
-            console.log('Opening door with token:', token);
+            // Check current status
+            const currentlyOpen = status.classList.contains('open');
+            const endpoint = currentlyOpen ? '/close' : '/open';
             
             btn.disabled = true;
-            status.textContent = 'Opening door...';
-            status.classList.add('open');
             
             try {
-                const response = await fetch('/open', {
+                const response = await fetch(endpoint, {
                     method: 'POST',
                     headers: {
                         'Authorization': token
                     }
                 });
                 
-                console.log('Response status:', response.status);
                 const data = await response.json();
-                console.log('Response data:', data);
                 
                 if (data.success) {
-                    message.textContent = 'Door opened successfully!';
+                    message.textContent = currentlyOpen ? 'Door closed!' : 'Door opened successfully!';
                     message.className = 'message success';
+                    checkDoorStatus(); // Update immediately
                     setTimeout(() => {
-                        status.textContent = 'Door is closed';
-                        status.classList.remove('open');
-                        btn.disabled = false;
                         message.style.display = 'none';
-                    }, 3000);
+                    }, 2000);
                 } else {
-                    message.textContent = 'Failed to open door!';
+                    message.textContent = 'Operation failed!';
                     message.className = 'message error';
                     btn.disabled = false;
-                    status.textContent = 'Door is closed';
-                    status.classList.remove('open');
                 }
             } catch (err) {
                 message.textContent = 'Connection error!';
                 message.className = 'message error';
                 btn.disabled = false;
-                status.textContent = 'Door is closed';
-                status.classList.remove('open');
             }
         }
         
         function logout() {
             localStorage.removeItem('token');
             localStorage.removeItem('role');
+            if (statusInterval) clearInterval(statusInterval);
             window.location.href = '/';
         }
+        
+        // Start polling when page loads
+        checkDoorStatus();
+        statusInterval = setInterval(checkDoorStatus, 1000); // Check every 1 second
     </script>
 </body>
 </html>

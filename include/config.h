@@ -1,7 +1,7 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
-const char* const AP_SSID = "ESP32 Webserver";
+const char* const AP_SSID = "ESP32 Door Control Webserver";
 const char* const AP_PASSWORD = "12345678";
 const uint8_t AP_CHANNEL = 1;
 const bool AP_HIDDEN = false;

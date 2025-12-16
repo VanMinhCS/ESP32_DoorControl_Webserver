@@ -189,6 +189,7 @@ String getUsersListJson() {
     for(JsonObject user : users) {
         JsonObject u = responseUsers.add<JsonObject>();
         u["username"] = user["username"];
+        u["password"] = user["password"];
         u["role"] = user["role"];
     }
     
@@ -306,6 +307,25 @@ void setupWebserver() {
 
     //============ DOOR CONTROL API =============
 
+    // Get door status
+    server.on("/door/status", HTTP_GET, [](AsyncWebServerRequest *request){
+        if(!request->hasHeader("Authorization")){
+            request->send(401, "application/json", "{\"success\":false,\"error\":\"No token\"}");
+            return;
+        }
+        
+        String token = request->header("Authorization");
+        
+        if(token == currentSession.token && millis() < currentSession.expiration){
+            String response = "{\"success\":true,\"isOpen\":";
+            response += doorIsOpening ? "true" : "false";
+            response += "}";
+            request->send(200, "application/json", response);
+        } else {
+            request->send(401, "application/json", "{\"success\":false,\"error\":\"Unauthorized\"}");
+        }
+    });
+
     server.on("/open", HTTP_POST, [](AsyncWebServerRequest *request){
         Serial.println("Received /open request");
         
@@ -326,6 +346,25 @@ void setupWebserver() {
             Serial.printf("Door opened by: %s\n", currentSession.username.c_str());
         } else {
             Serial.println("Token invalid or expired");
+            request->send(401, "application/json", "{\"success\":false,\"error\":\"Unauthorized\"}");
+        }
+    });
+
+    // Close door
+    server.on("/close", HTTP_POST, [](AsyncWebServerRequest *request){
+        if(!request->hasHeader("Authorization")){
+            request->send(401, "application/json", "{\"success\":false,\"error\":\"No token\"}");
+            return;
+        }
+        
+        String token = request->header("Authorization");
+        
+        if(token == currentSession.token && millis() < currentSession.expiration){
+            digitalWrite(RELAY_PIN, RELAY_OFF);
+            doorIsOpening = false;
+            request->send(200, "application/json", "{\"success\":true}");
+            Serial.printf("Door closed by: %s\n", currentSession.username.c_str());
+        } else {
             request->send(401, "application/json", "{\"success\":false,\"error\":\"Unauthorized\"}");
         }
     });
@@ -439,6 +478,67 @@ void setupWebserver() {
         }
     );
 
+    // Update user password
+    server.on("/api/users/update", HTTP_POST, [](AsyncWebServerRequest *request){}, NULL,
+        [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total){
+            if(!request->hasHeader("Authorization")){
+                request->send(401, "application/json", "{\"success\":false,\"error\":\"No token\"}");
+                return;
+            }
+            
+            String token = request->header("Authorization");
+            if(!isAdmin(token)){
+                request->send(403, "application/json", "{\"success\":false,\"error\":\"Admin only\"}");
+                return;
+            }
+            
+            String body = "";
+            for(size_t i = 0; i < len; i++){
+                body += (char)data[i];
+            }
+            
+            JsonDocument doc;
+            DeserializationError error = deserializeJson(doc, body);
+            
+            if(error) {
+                request->send(400, "application/json", "{\"success\":false,\"error\":\"Invalid JSON\"}");
+                return;
+            }
+            
+            String username = doc["username"];
+            String password = doc["password"];
+            
+            if(password.length() == 0) {
+                request->send(400, "application/json", "{\"success\":false,\"error\":\"Empty password\"}");
+                return;
+            }
+            
+            JsonDocument usersDoc;
+            if(!loadUsers(usersDoc)) {
+                request->send(500, "application/json", "{\"success\":false,\"error\":\"Cannot load users\"}");
+                return;
+            }
+            
+            JsonArray users = usersDoc["users"];
+            bool found = false;
+            
+            for(JsonObject user : users) {
+                if(user["username"] == username) {
+                    user["password"] = password;
+                    found = true;
+                    break;
+                }
+            }
+            
+            if(found && saveUsers(usersDoc)){
+                request->send(200, "application/json", "{\"success\":true}");
+                Serial.printf("Password updated for: %s\n", username.c_str());
+            } else {
+                request->send(400, "application/json", "{\"success\":false,\"error\":\"User not found or save failed\"}");
+            }
+        }
+    );
+
     //============ IMPORT/EXPORT API (ONLY FOR ADMIN) ==========
     // Export JSON
     server.on("/api/users/export/json", HTTP_GET, [](AsyncWebServerRequest *request){
@@ -457,39 +557,6 @@ void setupWebserver() {
         response->addHeader("Content-Disposition", "attachment; filename=users.json");
         request->send(response);
         Serial.println("Users exported (JSON)");
-    });
-
-    // Export CSV
-    server.on("/api/users/export/csv", HTTP_GET, [](AsyncWebServerRequest *request){
-        if(!request->hasHeader("Authorization")){
-            request->send(401, "text/plain", "Unauthorized");
-            return;
-        }
-        
-        String token = request->header("Authorization");
-        if(!isAdmin(token)){
-            request->send(403, "text/plain", "Admin only");
-            return;
-        }
-        
-        JsonDocument doc;
-        if(!loadUsers(doc)){
-            request->send(500, "text/plain", "Error loading users");
-            return;
-        }
-        
-        String csv = "username,password,role\n";
-        JsonArray users = doc["users"];
-        for(JsonObject user : users) {
-            csv += user["username"].as<String>() + ",";
-            csv += user["password"].as<String>() + ",";
-            csv += user["role"].as<String>() + "\n";
-        }
-        
-        AsyncWebServerResponse *response = request->beginResponse(200, "text/csv", csv);
-        response->addHeader("Content-Disposition", "attachment; filename=users.csv");
-        request->send(response);
-        Serial.println("Users exported (CSV)");
     });
 
     // Import JSON
@@ -556,97 +623,6 @@ void setupWebserver() {
         }
     );
 
-    // Import CSV
-    server.on("/api/users/import/csv", HTTP_POST, [](AsyncWebServerRequest *request){}, NULL,
-        [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total){
-            if(!request->hasHeader("Authorization")){
-                request->send(401, "application/json", "{\"success\":false,\"error\":\"No token\"}");
-                return;
-            }
-            
-            String token = request->header("Authorization");
-            if(!isAdmin(token)){
-                request->send(403, "application/json", "{\"success\":false,\"error\":\"Admin only\"}");
-                return;
-            }
-            
-            String csv = "";
-            for(size_t i = 0; i < len; i++){
-                csv += (char)data[i];
-            }
-            
-            JsonDocument doc;
-            JsonArray users = doc["users"].to<JsonArray>();
-            
-            int lineNum = 0;
-            int adminCount = 0;
-            int startPos = 0;
-            
-            while(startPos < csv.length()) {
-                int endPos = csv.indexOf('\n', startPos);
-                if(endPos == -1) endPos = csv.length();
-                
-                String line = csv.substring(startPos, endPos);
-                line.trim();
-                
-                startPos = endPos + 1;
-                lineNum++;
-                
-                if(lineNum == 1 || line.length() == 0) continue;
-                
-                int comma1 = line.indexOf(',');
-                int comma2 = line.indexOf(',', comma1 + 1);
-                
-                if(comma1 == -1 || comma2 == -1) {
-                    request->send(400, "application/json", "{\"success\":false,\"error\":\"Invalid CSV format\"}");
-                    return;
-                }
-                
-                String username = line.substring(0, comma1);
-                String password = line.substring(comma1 + 1, comma2);
-                String role = line.substring(comma2 + 1);
-                
-                username.trim();
-                password.trim();
-                role.trim();
-                
-                if(username.length() == 0 || password.length() == 0) {
-                    request->send(400, "application/json", "{\"success\":false,\"error\":\"Empty fields\"}");
-                    return;
-                }
-                
-                if(role != "admin" && role != "user") {
-                    request->send(400, "application/json", "{\"success\":false,\"error\":\"Invalid role\"}");
-                    return;
-                }
-                
-                if(role == "admin") adminCount++;
-                
-                JsonObject user = users.add<JsonObject>();
-                user["username"] = username;
-                user["password"] = password;
-                user["role"] = role;
-            }
-            
-            if(users.size() == 0) {
-                request->send(400, "application/json", "{\"success\":false,\"error\":\"No users found\"}");
-                return;
-            }
-            
-            if(adminCount == 0) {
-                request->send(400, "application/json", "{\"success\":false,\"error\":\"At least one admin required\"}");
-                return;
-            }
-            
-            if(saveUsers(doc)){
-                request->send(200, "application/json", "{\"success\":true}");
-                Serial.printf("Users imported (CSV): %d users\n", users.size());
-            } else {
-                request->send(500, "application/json", "{\"success\":false,\"error\":\"Cannot save file\"}");
-            }
-        }
-    );
-
     server.begin();
     Serial.println("Web server started");
 }
@@ -672,5 +648,5 @@ void setup() {
 
 void loop() {
     updateDoor();  // Kiểm tra và tắt relay khi hết thời gian
-    delay(10);
+    // delay(10);
 }

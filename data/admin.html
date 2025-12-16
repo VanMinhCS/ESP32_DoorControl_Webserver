@@ -25,6 +25,23 @@
             font-size: 24px;
         }
         
+        .header-buttons {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .nav-btn {
+            padding: 10px 20px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+            width: auto;
+        }
+        
         .logout-btn {
             padding: 10px 20px;
             background: #e74c3c;
@@ -82,6 +99,7 @@
         
         .user-info {
             flex: 1;
+            text-align: left;
         }
         
         .user-info strong {
@@ -108,14 +126,30 @@
             color: white;
         }
         
-        .delete-btn {
+        .action-buttons {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .edit-btn, .delete-btn {
             padding: 8px 16px;
-            background: #e74c3c;
             color: white;
             border: none;
             border-radius: 6px;
             cursor: pointer;
             font-size: 14px;
+        }
+        
+        .edit-btn {
+            background: #3498db;
+        }
+        
+        .edit-btn:hover {
+            background: #2980b9;
+        }
+        
+        .delete-btn {
+            background: #e74c3c;
         }
         
         .delete-btn:hover {
@@ -125,23 +159,6 @@
         .add-btn {
             width: auto;
             padding: 12px 30px;
-        }
-        
-        .nav-buttons {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 20px;
-        }
-        
-        .nav-btn {
-            padding: 10px 20px;
-            border-radius: 8px;
-            font-size: 14px;
-            width: auto;
-        }
-        
-        .nav-btn.secondary {
-            background: #95a5a6;
         }
         
         input[type="file"] {
@@ -156,19 +173,65 @@
             font-size: 14px;
             color: #856404;
         }
+        
+        /* Modal styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+        }
+        
+        .modal-content {
+            background-color: white;
+            margin: 10% auto;
+            padding: 30px;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        
+        .modal-header {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #333;
+        }
+        
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .modal-buttons button {
+            flex: 1;
+        }
+        
+        .cancel-btn {
+            background: #95a5a6;
+        }
+        
+        .cancel-btn:hover {
+            background: #7f8c8d;
+        }
     </style>
 </head>
 <body>
     <div class="header">
-        <h1>👑 Admin Panel</h1>
-        <button class="logout-btn" onclick="logout()">Logout</button>
+        <h1>👤 User Management</h1>
+        <div class="header-buttons">
+            <button class="nav-btn" onclick="location.href='/control'">Door Control</button>
+            <button class="logout-btn" onclick="logout()">Logout</button>
+        </div>
     </div>
     
     <div class="container admin-container">
-        <div class="nav-buttons">
-            <button class="nav-btn" onclick="location.href='/control'">🚪 Door Control</button>
-            <button class="nav-btn secondary" onclick="location.href='/admin'">👥 User Management</button>
-        </div>
         
         <!-- Add User Section -->
         <div class="section">
@@ -210,12 +273,11 @@
             <div class="form-row">
                 <div>
                     <button class="nav-btn" onclick="exportJSON()">📥 Export JSON</button>
-                    <button class="nav-btn" onclick="exportCSV()">📥 Export CSV</button>
                 </div>
                 <div>
-                    <input type="file" id="importFile" accept=".json,.csv" onchange="handleImport()">
+                    <input type="file" id="importFile" accept=".json" onchange="handleImport()">
                     <button class="nav-btn" onclick="document.getElementById('importFile').click()">
-                        📤 Import File
+                        📤 Import JSON
                     </button>
                 </div>
             </div>
@@ -223,6 +285,28 @@
             <div class="warning-box">
                 <strong>⚠️ Note:</strong> Importing will replace ALL existing users. Make sure to backup first!
             </div>
+        </div>
+    </div>
+    
+    <!-- Edit Password Modal -->
+    <div id="editModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">🔐 Edit Password</div>
+            <form id="editPasswordForm">
+                <div class="input-group">
+                    <label>Username</label>
+                    <input type="text" id="editUsername" readonly style="background:#f0f0f0;">
+                </div>
+                <div class="input-group">
+                    <label>New Password</label>
+                    <input type="password" id="editPassword" required>
+                </div>
+                <p class="message" id="editMessage"></p>
+                <div class="modal-buttons">
+                    <button type="button" class="cancel-btn" onclick="closeEditModal()">Cancel</button>
+                    <button type="submit">Save</button>
+                </div>
+            </form>
         </div>
     </div>
     
@@ -254,7 +338,10 @@
                                 <strong>${user.username}</strong>
                                 <span class="user-badge ${user.role}">${user.role}</span>
                             </div>
-                            <button class="delete-btn" onclick="deleteUser('${user.username}')">Delete</button>
+                            <div class="action-buttons">
+                                <button class="edit-btn" onclick="openEditModal('${user.username}')">Edit</button>
+                                <button class="delete-btn" onclick="deleteUser('${user.username}')">Delete</button>
+                            </div>
                         `;
                         userList.appendChild(li);
                     });
@@ -343,22 +430,6 @@
             .catch(err => alert('Export failed!'));
         }
         
-        function exportCSV() {
-            fetch('/api/users/export/csv', {
-                headers: {'Authorization': token}
-            })
-            .then(response => response.blob())
-            .then(blob => {
-                const url = window.URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = 'users.csv';
-                link.click();
-                window.URL.revokeObjectURL(url);
-            })
-            .catch(err => alert('Export failed!'));
-        }
-        
         async function handleImport() {
             const file = document.getElementById('importFile').files[0];
             if(!file) return;
@@ -372,13 +443,11 @@
             
             try {
                 const text = await file.text();
-                const isJSON = file.name.endsWith('.json');
-                const endpoint = isJSON ? '/api/users/import/json' : '/api/users/import/csv';
                 
-                const response = await fetch(endpoint, {
+                const response = await fetch('/api/users/import/json', {
                     method: 'POST',
                     headers: {
-                        'Content-Type': isJSON ? 'application/json' : 'text/csv',
+                        'Content-Type': 'application/json',
                         'Authorization': token
                     },
                     body: text
@@ -401,6 +470,61 @@
             } catch (err) {
                 message.textContent = 'Error: ' + err.message;
                 message.className = 'message error';
+            }
+        }
+        
+        function openEditModal(username) {
+            document.getElementById('editUsername').value = username;
+            document.getElementById('editPassword').value = '';
+            document.getElementById('editMessage').textContent = '';
+            document.getElementById('editModal').style.display = 'block';
+        }
+        
+        function closeEditModal() {
+            document.getElementById('editModal').style.display = 'none';
+        }
+        
+        document.getElementById('editPasswordForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const username = document.getElementById('editUsername').value;
+            const password = document.getElementById('editPassword').value;
+            const message = document.getElementById('editMessage');
+            
+            try {
+                const response = await fetch('/api/users/update', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': token
+                    },
+                    body: JSON.stringify({username, password})
+                });
+                
+                const data = await response.json();
+                
+                if(data.success) {
+                    message.textContent = 'Password updated!';
+                    message.className = 'message success';
+                    setTimeout(() => {
+                        closeEditModal();
+                        loadUsers();
+                    }, 1000);
+                } else {
+                    message.textContent = data.error || 'Update failed';
+                    message.className = 'message error';
+                }
+            } catch (err) {
+                message.textContent = 'Connection error!';
+                message.className = 'message error';
+            }
+        });
+        
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('editModal');
+            if (event.target == modal) {
+                closeEditModal();
             }
         }
         
